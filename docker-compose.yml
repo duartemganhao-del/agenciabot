@@ -1,0 +1,72 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: quant_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-quant_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-quant_secret_pwd}
+      POSTGRES_DB: ${POSTGRES_DB:-smc_trading_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-quant_admin} -d ${POSTGRES_DB:-smc_trading_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - quant_net
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: quant_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1000"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - quant_net
+
+  fastapi_engine:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: quant_fastapi_engine
+    restart: unless-stopped
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 1
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-quant_admin}:${POSTGRES_PASSWORD:-quant_secret_pwd}@postgres:5432/${POSTGRES_DB:-smc_trading_db}
+      REDIS_URL: redis://redis:6379/0
+      ALPACA_API_KEY: ${ALPACA_API_KEY}
+      ALPACA_SECRET_KEY: ${ALPACA_SECRET_KEY}
+      ALPACA_PAPER: ${ALPACA_PAPER:-true}
+      ALPACA_DATA_FEED: ${ALPACA_DATA_FEED:-iex}
+      SMC_SYMBOLS: ${SMC_SYMBOLS:-NVDA,AAPL,TSLA,AMD,MSFT,SPY}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - quant_net
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  quant_net:
+    driver: bridge

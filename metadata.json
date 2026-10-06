@@ -1,0 +1,6 @@
+{
+  "name": "QuantDesk SMC — Escritório Virtual de Bots de Trading",
+  "description": "Plataforma proprietária de bots de trading de ações US (Alpaca API) baseada em Smart Money Concepts (MSS & IFVG 5m), com escritório virtual em tempo real via WebSockets, Redis Pub/Sub, FastAPI e PostgreSQL.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
